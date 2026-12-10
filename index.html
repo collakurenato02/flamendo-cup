@@ -83,6 +83,18 @@
       color: #ffd875;
     }
 
+    .live-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
     .btn {
       background: var(--card-2);
       color: var(--text);
@@ -186,10 +198,31 @@
     .match-meta {
       display: flex;
       justify-content: space-between;
+      align-items: center;
       gap: 8px;
       font-size: 0.8rem;
       color: var(--muted);
       margin-bottom: 10px;
+    }
+
+    .status-pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.75rem;
+      border: 1px solid var(--border);
+    }
+
+    .status-live {
+      background: rgba(24, 181, 102, 0.16);
+      color: #7bf0b2;
+      border-color: rgba(24, 181, 102, 0.45);
+    }
+
+    .status-finished {
+      background: rgba(245, 185, 66, 0.16);
+      color: #ffd875;
+      border-color: rgba(245, 185, 66, 0.45);
     }
 
     .match-teams {
@@ -325,6 +358,21 @@
       font-size: 0.86rem;
     }
 
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+      color: var(--text);
+    }
+
+    .check-row input[type="checkbox"] {
+      width: auto;
+      accent-color: var(--accent);
+      transform: scale(1.15);
+    }
+
     .hidden { display: none; }
   </style>
 </head>
@@ -341,7 +389,11 @@
         <span class="badge">Formati 5+1 • Maks. 4 Zëvendësime</span>
         <span class="badge badge-champ">🏆 Kampione në fuqi: FC Rrajca</span>
       </div>
-      <div id="adminControls" class="hidden">
+      <div class="live-bar">
+        <span id="liveStatusText">📡 Modaliteti Lokal (shtoni Database URL nga Firebase për LIVE te të gjithë)</span>
+        <span id="syncIndicator"></span>
+      </div>
+      <div id="adminControls" class="hidden" style="margin-top: 10px;">
         <button id="resetDataBtn" class="btn btn-sm" type="button">↺ Rivendos të dhënat fillestare</button>
       </div>
     </div>
@@ -369,7 +421,7 @@
           <option value="D">Grupi D</option>
         </select>
       </div>
-      <p class="hint">Klikoni mbi çdo ndeshje për formacionin 5+1, kartonët (🟨 / 🟥), zëvendësimet (maks. 4) dhe shënimet e adminit.</p>
+      <p class="hint">Klikoni mbi çdo ndeshje për të edituar golat, mbarimin e ndeshjes, kartonët (🟨 / 🟥), zëvendësimet (maks. 4) dhe shënimet.</p>
       <div id="matchesList"></div>
     </section>
 
@@ -401,7 +453,15 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "flamendo_cup_2026_sq_cards_v1";
+    // =========================================================================
+    // KONFIGURIMI LIVE (FIREBASE REALTIME DATABASE)
+    // Vendos linkun e Realtime Database-it tënd nga Firebase brenda thonjëzave.
+    // P.sh.: const FIREBASE_DB_URL = "https://flamendo-cup-default-rtdb.europe-west1.firebasedatabase.app";
+    // =========================================================================
+    const FIREBASE_DB_URL = "";
+    const LIVE_PATH = "/flamendo_cup_2026_live";
+
+    const STORAGE_KEY = "flamendo_cup_2026_sq_live_v1";
     const DEFENDING_CHAMPION = "FC Rrajca";
 
     const GROUPS = {
@@ -471,6 +531,7 @@
               homeGoals: 0,
               awayGoals: 0,
               played: false,
+              finished: false,
               notes: "",
               lineupHome: ["Portieri", "Mbrojtësi 1", "Mbrojtësi 2", "Mesfushori 1", "Mesfushori 2", "Sulmuesi"],
               lineupAway: ["Portieri", "Mbrojtësi 1", "Mbrojtësi 2", "Mesfushori 1", "Mesfushori 2", "Sulmuesi"],
@@ -485,30 +546,143 @@
       return matches;
     }
 
-    let state = loadState();
+    function normalizeState(parsed) {
+      if (parsed && Array.isArray(parsed.matches) && parsed.matches.length > 0) {
+        return {
+          updatedAt: parsed.updatedAt || Date.now(),
+          matches: parsed.matches.map((m) => ({
+            ...m,
+            homeGoals: Number(m.homeGoals) || 0,
+            awayGoals: Number(m.awayGoals) || 0,
+            played: Boolean(m.played),
+            finished: Boolean(m.finished),
+            notes: typeof m.notes === "string" ? m.notes : "",
+            lineupHome: Array.isArray(m.lineupHome) ? m.lineupHome : [],
+            lineupAway: Array.isArray(m.lineupAway) ? m.lineupAway : [],
+            subsHome: Array.isArray(m.subsHome) ? m.subsHome : [],
+            subsAway: Array.isArray(m.subsAway) ? m.subsAway : [],
+            cards: Array.isArray(m.cards) ? m.cards : []
+          }))
+        };
+      }
+      return { updatedAt: Date.now(), matches: createInitialMatches() };
+    }
+
+    let state = loadLocalState();
     let isAdmin = false;
     let activeMatchId = null;
 
-    function loadState() {
+    function loadLocalState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.matches)) {
-            parsed.matches = parsed.matches.map((m) => ({
-              ...m,
-              cards: Array.isArray(m.cards) ? m.cards : [],
-              notes: typeof m.notes === "string" ? m.notes : ""
-            }));
-            return parsed;
-          }
-        }
+        if (raw) return normalizeState(JSON.parse(raw));
       } catch (e) {}
-      return { matches: createInitialMatches() };
+      return { updatedAt: Date.now(), matches: createInitialMatches() };
     }
 
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    function saveLocalState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function getCleanDbUrl() {
+      return (FIREBASE_DB_URL || "").trim().replace(/\/+$/, "");
+    }
+
+    function isLiveEnabled() {
+      return Boolean(getCleanDbUrl());
+    }
+
+    function setSyncIndicator(msg) {
+      const el = document.getElementById("syncIndicator");
+      if (el) el.textContent = msg;
+    }
+
+    function updateLiveHeader() {
+      const statusEl = document.getElementById("liveStatusText");
+      if (!statusEl) return;
+      if (isLiveEnabled()) {
+        statusEl.textContent = "🟢 LIVE Aktiv (Firebase Realtime — të gjithë shohin të njëjtat rezultate)";
+      } else {
+        statusEl.textContent = "🟡 Lokal (shto FIREBASE_DB_URL në kod që ndryshimet t'u dalin live të gjithëve)";
+      }
+    }
+
+    async function pushToCloud() {
+      saveLocalState();
+      state.updatedAt = Date.now();
+      if (!isLiveEnabled()) return;
+
+      setSyncIndicator("⏳ Duke dërguar live...");
+      try {
+        const endpoint = `${getCleanDbUrl()}${LIVE_PATH}.json`;
+        const res = await fetch(endpoint, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(state)
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        setSyncIndicator("✅ U përditësua LIVE");
+      } catch (err) {
+        setSyncIndicator("⚠️ Gabim rrjeti (u ruajt lokalisht)");
+      }
+    }
+
+    async function pullFromCloud() {
+      if (!isLiveEnabled()) return;
+      try {
+        const endpoint = `${getCleanDbUrl()}${LIVE_PATH}.json`;
+        const res = await fetch(endpoint, { cache: "no-store" });
+        if (!res.ok) return;
+        const remote = await res.json();
+        if (remote && Array.isArray(remote.matches) && remote.matches.length > 0) {
+          const remoteTs = Number(remote.updatedAt) || 0;
+          const localTs = Number(state.updatedAt) || 0;
+          if (remoteTs !== localTs || JSON.stringify(remote.matches) !== JSON.stringify(state.matches)) {
+            state = normalizeState(remote);
+            saveLocalState();
+            renderAllViews();
+            if (activeMatchId !== null && !isAdmin) {
+              openMatchModal(activeMatchId);
+            }
+          }
+          setSyncIndicator("🟢 Sinkronizuar LIVE");
+        }
+      } catch (err) {
+        setSyncIndicator("⚠️ Duke pritur lidhjen LIVE...");
+      }
+    }
+
+    function startLiveStream() {
+      updateLiveHeader();
+      if (!isLiveEnabled()) return;
+
+      pullFromCloud();
+      setInterval(pullFromCloud, 3000);
+
+      try {
+        const streamUrl = `${getCleanDbUrl()}${LIVE_PATH}.json`;
+        const evSource = new EventSource(streamUrl);
+        evSource.addEventListener("put", (event) => {
+          try {
+            const payload = JSON.parse(event.data);
+            if (payload && payload.data && Array.isArray(payload.data.matches)) {
+              state = normalizeState(payload.data);
+              saveLocalState();
+              renderAllViews();
+              setSyncIndicator("⚡ LIVE tani");
+            }
+          } catch (e) {}
+        });
+      } catch (e) {}
+    }
+
+    function renderAllViews() {
+      renderMatches();
+      renderRankings();
+      renderFinalStage();
+      renderStats();
     }
 
     document.querySelectorAll(".tab").forEach((tab) => {
@@ -534,14 +708,11 @@
       if (activeMatchId !== null) openMatchModal(activeMatchId);
     });
 
-    document.getElementById("resetDataBtn").addEventListener("click", () => {
+    document.getElementById("resetDataBtn").addEventListener("click", async () => {
       if (confirm("Jeni të sigurt që doni të rivendosni të gjitha rezultatet, kartonët dhe zëvendësimet?")) {
-        state = { matches: createInitialMatches() };
-        saveState();
-        renderMatches();
-        renderRankings();
-        renderFinalStage();
-        renderStats();
+        state = { updatedAt: Date.now(), matches: createInitialMatches() };
+        await pushToCloud();
+        renderAllViews();
       }
     });
 
@@ -563,12 +734,15 @@
         const yellowCount = m.cards.filter((c) => c.type === "yellow").length;
         const redCount = m.cards.filter((c) => c.type === "red").length;
         const subsCount = m.subsHome.length + m.subsAway.length;
+        const statusBadge = m.finished
+          ? `<span class="status-pill status-finished">Mbaruar</span>`
+          : (m.played ? `<span class="status-pill status-live">LIVE / Në lojë</span>` : `<span class="status-pill">Pa luajtur</span>`);
 
         return `
           <div class="match-card" onclick="openMatchModal(${m.id})">
             <div class="match-meta">
-              <span>Grupi ${m.group} • Java ${m.week}</span>
-              <span>${m.date} • ${m.time}</span>
+              <span>Grupi ${m.group} • Java ${m.week} • ${m.date} • ${m.time}</span>
+              ${statusBadge}
             </div>
             <div class="match-teams">
               <div>${formatTeamName(m.home)}</div>
@@ -604,7 +778,7 @@
           }
         });
 
-        if (!m.played) return;
+        if (!m.played && !m.finished) return;
         const h = stats[m.home];
         const a = stats[m.away];
         h.p++; a.p++;
@@ -783,7 +957,7 @@
         : `<p class="hint">Nuk ka kartonë të regjistruar në këtë ndeshje.</p>`;
 
       body.innerHTML = `
-        <p class="hint">Java ${m.week} • ${m.date} • Ora ${m.time}</p>
+        <p class="hint">Java ${m.week} • ${m.date} • Ora ${m.time} • Statusi: <strong>${m.finished ? "Mbaruar" : (m.played ? "LIVE / Në lojë" : "Pa luajtur")}</strong></p>
         ${m.notes ? `<div class="panel" style="margin-bottom: 12px;"><strong>Shënim i Adminit:</strong><p class="hint" style="margin-top:4px; margin-bottom:0;">${m.notes}</p></div>` : ""}
 
         <div class="grid-2">
@@ -813,22 +987,39 @@
 
         ${isAdmin ? `
           <div class="panel" style="margin-top: 12px;">
-            <div class="group-title" style="font-size: 0.95rem;">1. Rezultati & Shënime të Ndeshjes</div>
+            <div class="group-title" style="font-size: 0.95rem;">1. Golat, Statusi & Shënime të Ndeshjes</div>
             <div class="grid-2">
               <div>
-                <label class="hint">${m.home}</label>
-                <input id="homeGoalsInput" type="number" min="0" value="${m.homeGoals}" />
+                <label class="hint">Gola ${m.home}</label>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <button class="btn btn-sm" type="button" onclick="stepGoal('home', -1)">-</button>
+                  <input id="homeGoalsInput" type="number" min="0" value="${m.homeGoals}" />
+                  <button class="btn btn-sm" type="button" onclick="stepGoal('home', 1)">+</button>
+                </div>
               </div>
               <div>
-                <label class="hint">${m.away}</label>
-                <input id="awayGoalsInput" type="number" min="0" value="${m.awayGoals}" />
+                <label class="hint">Gola ${m.away}</label>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <button class="btn btn-sm" type="button" onclick="stepGoal('away', -1)">-</button>
+                  <input id="awayGoalsInput" type="number" min="0" value="${m.awayGoals}" />
+                  <button class="btn btn-sm" type="button" onclick="stepGoal('away', 1)">+</button>
+                </div>
               </div>
             </div>
+
+            <label class="check-row">
+              <input id="matchFinishedCheckbox" type="checkbox" ${m.finished ? "checked" : ""} />
+              <span>Ndeshja ka mbaruar (Mbarimi i ndeshjes)</span>
+            </label>
+
             <div style="margin-bottom: 10px;">
               <label class="hint">Shënime / Përjashtime / Detaje të tjera</label>
-              <textarea id="matchNotesInput" placeholder="Shkruani shënime për kartonë, pezullime ose detaje të ndeshjes...">${m.notes}</textarea>
+              <textarea id="matchNotesInput" placeholder="Shkruani shënime për golat, mbarimin e ndeshjes, kartonët ose detaje të tjera...">${m.notes}</textarea>
             </div>
-            <button id="saveScoreBtn" class="btn btn-primary" type="button">Ruaj Rezultatin & Shënimet</button>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button id="saveScoreBtn" class="btn btn-primary" type="button">Ruaj & Publiko LIVE</button>
+              <button id="finishMatchBtn" class="btn" type="button">🏁 Mbarimi i Ndeshjes</button>
+            </div>
 
             <div class="group-title" style="font-size: 0.95rem; margin-top: 18px;">2. Shto Karton të Verdhë ose të Kuq</div>
             <div class="grid-3">
@@ -845,7 +1036,7 @@
             <div style="margin-bottom: 10px;">
               <input id="cardPlayerInput" type="text" placeholder="Emri i lojtarit (p.sh. Ardit K.)" />
             </div>
-            <button id="addCardBtn" class="btn" type="button">+ Regjistro Kartonin</button>
+            <button id="addCardBtn" class="btn" type="button">+ Regjistro Kartonin LIVE</button>
 
             <div class="group-title" style="font-size: 0.95rem; margin-top: 18px;">3. Shto Zëvendësim (Maks. 4 për ekip)</div>
             <div class="grid-2">
@@ -859,28 +1050,30 @@
               <input id="subOutInput" type="text" placeholder="Lojtari që del" />
               <input id="subInInput" type="text" placeholder="Lojtari që hyn" />
             </div>
-            <button id="addSubBtn" class="btn" type="button">+ Regjistro Zëvendësimin</button>
+            <button id="addSubBtn" class="btn" type="button">+ Regjistro Zëvendësimin LIVE</button>
           </div>
-        ` : `<p class="hint">Aktivizoni <strong>Regjimi Admin</strong> lart për të vendosur rezultate, kartonë, zëvendësime dhe shënime.</p>`}
+        ` : `<p class="hint">Aktivizoni <strong>Regjimi Admin</strong> lart për të edituar golat, mbarimin e ndeshjes, kartonët, zëvendësimet dhe shënimet.</p>`}
       `;
 
       document.getElementById("matchModal").classList.add("open");
 
       if (isAdmin) {
-        document.getElementById("saveScoreBtn").addEventListener("click", () => {
+        const applyMatchUpdate = async (markFinished) => {
           m.homeGoals = Math.max(0, parseInt(document.getElementById("homeGoalsInput").value, 10) || 0);
           m.awayGoals = Math.max(0, parseInt(document.getElementById("awayGoalsInput").value, 10) || 0);
-          m.notes = document.getElementById("matchNotesInput").value.trim();
+          const checked = document.getElementById("matchFinishedCheckbox").checked;
+          m.finished = markFinished ? true : checked;
           m.played = true;
-          saveState();
-          renderMatches();
-          renderRankings();
-          renderFinalStage();
-          renderStats();
+          m.notes = document.getElementById("matchNotesInput").value.trim();
+          await pushToCloud();
+          renderAllViews();
           openMatchModal(m.id);
-        });
+        };
 
-        document.getElementById("addCardBtn").addEventListener("click", () => {
+        document.getElementById("saveScoreBtn").addEventListener("click", () => applyMatchUpdate(false));
+        document.getElementById("finishMatchBtn").addEventListener("click", () => applyMatchUpdate(true));
+
+        document.getElementById("addCardBtn").addEventListener("click", async () => {
           const side = document.getElementById("cardTeamSelect").value;
           const type = document.getElementById("cardTypeSelect").value;
           const minute = parseInt(document.getElementById("cardMinInput").value, 10) || 1;
@@ -892,13 +1085,13 @@
           }
 
           m.cards.push({ side, type, minute, player });
-          saveState();
+          await pushToCloud();
           renderMatches();
           renderStats();
           openMatchModal(m.id);
         });
 
-        document.getElementById("addSubBtn").addEventListener("click", () => {
+        document.getElementById("addSubBtn").addEventListener("click", async () => {
           const side = document.getElementById("subTeamSelect").value;
           const outName = document.getElementById("subOutInput").value.trim();
           const inName = document.getElementById("subInInput").value.trim();
@@ -914,7 +1107,7 @@
             return;
           }
           arr.push({ out: outName, in: inName, minute });
-          saveState();
+          await pushToCloud();
           renderMatches();
           renderStats();
           openMatchModal(m.id);
@@ -922,22 +1115,30 @@
       }
     }
 
-    function removeCard(matchId, cardIndex) {
+    function stepGoal(side, delta) {
+      const inputId = side === "home" ? "homeGoalsInput" : "awayGoalsInput";
+      const el = document.getElementById(inputId);
+      if (!el) return;
+      const nextVal = Math.max(0, (parseInt(el.value, 10) || 0) + delta);
+      el.value = nextVal;
+    }
+
+    async function removeCard(matchId, cardIndex) {
       const m = state.matches.find((item) => item.id === matchId);
       if (!m) return;
       m.cards.splice(cardIndex, 1);
-      saveState();
+      await pushToCloud();
       renderMatches();
       renderStats();
       openMatchModal(m.id);
     }
 
-    function removeSub(matchId, side, subIndex) {
+    async function removeSub(matchId, side, subIndex) {
       const m = state.matches.find((item) => item.id === matchId);
       if (!m) return;
       const arr = side === "home" ? m.subsHome : m.subsAway;
       arr.splice(subIndex, 1);
-      saveState();
+      await pushToCloud();
       renderMatches();
       renderStats();
       openMatchModal(m.id);
@@ -956,6 +1157,7 @@
     });
 
     renderMatches();
+    startLiveStream();
   </script>
 </body>
 </html>
