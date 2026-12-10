@@ -454,10 +454,12 @@
 
   <script>
     // =========================================================================
-    // KONFIGURIMI LIVE (FIREBASE REALTIME DATABASE)
+    // KONFIGURIMI LIVE (FIREBASE REALTIME DATABASE) & FJALËKALIMI ADMIN
+    // Ndrysho ADMIN_PASSCODE me fjalëkalimin tënd sekret.
     // =========================================================================
     const FIREBASE_DB_URL = "https://flamendo-cup-default-rtdb.europe-west1.firebasedatabase.app";
     const LIVE_PATH = "/flamendo_cup_2026_live";
+    const ADMIN_PASSCODE = "flamendo2026";
 
     const STORAGE_KEY = "flamendo_cup_2026_sq_live_v1";
     const DEFENDING_CHAMPION = "FC Rrajca";
@@ -608,6 +610,7 @@
     }
 
     async function pushToCloud() {
+      if (!isAdmin) return;
       saveLocalState();
       state.updatedAt = Date.now();
       if (!isLiveEnabled()) return;
@@ -697,16 +700,32 @@
       });
     });
 
-    document.getElementById("adminToggleBtn").addEventListener("click", () => {
-      isAdmin = !isAdmin;
+    function refreshAdminUi() {
       const btn = document.getElementById("adminToggleBtn");
       btn.textContent = isAdmin ? "🔓 Regjimi Admin (Aktiv)" : "🔒 Regjimi Admin";
       btn.classList.toggle("btn-primary", isAdmin);
       document.getElementById("adminControls").classList.toggle("hidden", !isAdmin);
       if (activeMatchId !== null) openMatchModal(activeMatchId);
+    }
+
+    document.getElementById("adminToggleBtn").addEventListener("click", () => {
+      if (isAdmin) {
+        isAdmin = false;
+        refreshAdminUi();
+        return;
+      }
+      const entered = prompt("Shkruani fjalëkalimin e Adminit:");
+      if (entered === null) return;
+      if (entered === ADMIN_PASSCODE) {
+        isAdmin = true;
+        refreshAdminUi();
+      } else {
+        alert("Fjalëkalimi është i gabuar.");
+      }
     });
 
     document.getElementById("resetDataBtn").addEventListener("click", async () => {
+      if (!isAdmin) return;
       if (confirm("Jeni të sigurt që doni të rivendosni të gjitha rezultatet, kartonët dhe zëvendësimet?")) {
         state = { updatedAt: Date.now(), matches: createInitialMatches() };
         await pushToCloud();
@@ -1122,6 +1141,7 @@
     }
 
     async function removeCard(matchId, cardIndex) {
+      if (!isAdmin) return;
       const m = state.matches.find((item) => item.id === matchId);
       if (!m) return;
       m.cards.splice(cardIndex, 1);
@@ -1132,6 +1152,7 @@
     }
 
     async function removeSub(matchId, side, subIndex) {
+      if (!isAdmin) return;
       const m = state.matches.find((item) => item.id === matchId);
       if (!m) return;
       const arr = side === "home" ? m.subsHome : m.subsAway;
