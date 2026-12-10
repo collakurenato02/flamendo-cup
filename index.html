@@ -4,7 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Flamendo Cup — Menaxhimi i Turneut</title>
-  <meta name="theme-color" content="#0b1510" />
+  <meta name="theme-color" content="#070d0a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Flamendo Cup" />
+  <link id="pwaManifestLink" rel="manifest" />
+  <link id="pwaAppleIconLink" rel="apple-touch-icon" />
   <style>
     :root {
       --bg: #070d0a;
@@ -58,6 +63,13 @@
       font-size: 1.65rem;
       font-weight: 800;
       letter-spacing: 0.2px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
     }
 
     .badges {
@@ -116,6 +128,18 @@
     }
 
     .btn-primary:hover { background: var(--accent-2); color: #fff; }
+
+    .btn-install {
+      background: rgba(24, 181, 102, 0.16);
+      color: #9bf2c5;
+      border-color: rgba(24, 181, 102, 0.45);
+    }
+
+    .btn-install:hover {
+      background: var(--accent);
+      color: #06110b;
+      border-color: var(--accent);
+    }
 
     .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
 
@@ -381,7 +405,10 @@
     <div class="hero">
       <div class="hero-top">
         <h1>⚽ Flamendo Cup</h1>
-        <button id="adminToggleBtn" class="btn" type="button">🔒 Regjimi Admin</button>
+        <div class="hero-actions">
+          <button id="installAppBtn" class="btn btn-install" type="button">📲 Shkarko / Instalo App</button>
+          <button id="adminToggleBtn" class="btn" type="button">🔒 Regjimi Admin</button>
+        </div>
       </div>
       <div class="badges">
         <span class="badge">24 Ekipe • 4 Grupe (A–D)</span>
@@ -452,6 +479,32 @@
     </div>
   </div>
 
+  <div id="installModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 style="font-size: 1.15rem;">📲 Instalo Flamendo Cup në Telefon</h2>
+        <button id="closeInstallModalBtn" class="btn btn-sm" type="button">✕</button>
+      </div>
+      <p class="hint">Shto <strong>Flamendo Cup</strong> në ekranin kryesor të telefonit që të hapet si aplikacion më vete (full-screen, si FotMob) me ikonen e turneut.</p>
+      <div class="panel" style="margin-bottom: 12px;">
+        <div class="group-title" style="font-size: 0.95rem;">Android (Chrome / Samsung Internet)</div>
+        <ul class="sub-list" style="margin-bottom: 0;">
+          <li>Shtyp butonin <strong>📲 Shkarko / Instalo App</strong> (ose menynë <strong>⋮</strong> lart djathtas).</li>
+          <li>Zgjidh <strong>Install app</strong> ose <strong>Add to Home screen</strong>.</li>
+          <li>Ikona <strong>Flamendo Cup</strong> del në ekranin e telefonit.</li>
+        </ul>
+      </div>
+      <div class="panel" style="margin-bottom: 0;">
+        <div class="group-title" style="font-size: 0.95rem;">iPhone / iPad (Safari)</div>
+        <ul class="sub-list" style="margin-bottom: 0;">
+          <li>Shtyp ikonën <strong>Share</strong> (katrori me shigjetën lart).</li>
+          <li>Rrëshqit poshtë dhe shtyp <strong>Add to Home Screen</strong>.</li>
+          <li>Konfirmo me <strong>Add</strong> në këndin e sipërm djathtas.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
   <script>
     // =========================================================================
     // KONFIGURIMI LIVE (FIREBASE REALTIME DATABASE) & FJALËKALIMI ADMIN
@@ -498,6 +551,115 @@
         "Halit Berzeshta"
       ]
     };
+
+    function createAppIconDataUrl(size) {
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+
+      const grad = ctx.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, "#143826");
+      grad.addColorStop(1, "#070d0a");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(0, 0, size, size, Math.round(size * 0.22));
+      ctx.fill();
+
+      ctx.strokeStyle = "#18b566";
+      ctx.lineWidth = Math.max(3, Math.round(size * 0.04));
+      ctx.beginPath();
+      ctx.roundRect(
+        ctx.lineWidth / 2,
+        ctx.lineWidth / 2,
+        size - ctx.lineWidth,
+        size - ctx.lineWidth,
+        Math.round(size * 0.22)
+      );
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `${Math.round(size * 0.46)}px system-ui, -apple-system, sans-serif`;
+      ctx.fillText("⚽", size / 2, size * 0.46);
+
+      ctx.fillStyle = "#f5b942";
+      ctx.font = `800 ${Math.round(size * 0.14)}px system-ui, -apple-system, sans-serif`;
+      ctx.fillText("FLAMENDO", size / 2, size * 0.82);
+
+      return canvas.toDataURL("image/png");
+    }
+
+    function setupPwaIdentity() {
+      try {
+        const icon192 = createAppIconDataUrl(192);
+        const icon512 = createAppIconDataUrl(512);
+
+        const appleIconLink = document.getElementById("pwaAppleIconLink");
+        if (appleIconLink) appleIconLink.href = icon192;
+
+        const manifest = {
+          name: "Flamendo Cup",
+          short_name: "Flamendo Cup",
+          description: "Rezultate live, renditja dhe statistikat e turneut Flamendo Cup.",
+          start_url: "./",
+          scope: "./",
+          display: "standalone",
+          background_color: "#070d0a",
+          theme_color: "#070d0a",
+          icons: [
+            { src: icon192, sizes: "192x192", type: "image/png", purpose: "any maskable" },
+            { src: icon512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
+          ]
+        };
+
+        const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+        const manifestUrl = URL.createObjectURL(blob);
+        const manifestLink = document.getElementById("pwaManifestLink");
+        if (manifestLink) manifestLink.href = manifestUrl;
+      } catch (e) {}
+    }
+
+    let deferredInstallPrompt = null;
+    const installAppBtn = document.getElementById("installAppBtn");
+    const installModal = document.getElementById("installModal");
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (installAppBtn) {
+        installAppBtn.textContent = "📲 Instalo Aplikacionin";
+      }
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      if (installAppBtn) {
+        installAppBtn.textContent = "✅ Aplikacioni u instalua";
+      }
+    });
+
+    if (installAppBtn) {
+      installAppBtn.addEventListener("click", async () => {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          return;
+        }
+        installModal.classList.add("open");
+      });
+    }
+
+    document.getElementById("closeInstallModalBtn").addEventListener("click", () => {
+      installModal.classList.remove("open");
+    });
+
+    installModal.addEventListener("click", (e) => {
+      if (e.target.id === "installModal") {
+        e.currentTarget.classList.remove("open");
+      }
+    });
 
     function formatTeamName(team) {
       if (team === DEFENDING_CHAMPION) {
@@ -1175,6 +1337,7 @@
       }
     });
 
+    setupPwaIdentity();
     renderMatches();
     startLiveStream();
   </script>
