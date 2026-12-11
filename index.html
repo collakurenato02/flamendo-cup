@@ -995,6 +995,54 @@
 
         ${isAdmin ? `
           <div class="panel" style="margin-top: 12px;">
+            <div class="group-title" style="font-size: 0.95rem;">0. Edito Ekipet, Orarin & Formacionin (Edit)</div>
+            <div class="grid-2">
+              <div>
+                <label class="hint">Ekipi vendas</label>
+                <input id="editHomeTeamInput" type="text" value="${m.home.replace(/"/g, '&quot;')}" />
+              </div>
+              <div>
+                <label class="hint">Ekipi mysafir</label>
+                <input id="editAwayTeamInput" type="text" value="${m.away.replace(/"/g, '&quot;')}" />
+              </div>
+            </div>
+            <div class="grid-3">
+              <div>
+                <label class="hint">Grupi</label>
+                <select id="editGroupSelect">
+                  <option value="A" ${m.group === "A" ? "selected" : ""}>Grupi A</option>
+                  <option value="B" ${m.group === "B" ? "selected" : ""}>Grupi B</option>
+                  <option value="C" ${m.group === "C" ? "selected" : ""}>Grupi C</option>
+                  <option value="D" ${m.group === "D" ? "selected" : ""}>Grupi D</option>
+                </select>
+              </div>
+              <div>
+                <label class="hint">Java</label>
+                <select id="editWeekSelect">
+                  <option value="1" ${m.week === 1 ? "selected" : ""}>Java 1</option>
+                  <option value="2" ${m.week === 2 ? "selected" : ""}>Java 2</option>
+                  <option value="3" ${m.week === 3 ? "selected" : ""}>Java 3</option>
+                </select>
+              </div>
+              <div>
+                <label class="hint">Data & Ora</label>
+                <input id="editDateTimeInput" type="text" value="${(m.date + ' • ' + m.time).replace(/"/g, '&quot;')}" />
+              </div>
+            </div>
+            <div class="grid-2">
+              <div>
+                <label class="hint">Formacioni vendas (një lojtar për rresht)</label>
+                <textarea id="editLineupHomeInput">${m.lineupHome.join("\n")}</textarea>
+              </div>
+              <div>
+                <label class="hint">Formacioni mysafir (një lojtar për rresht)</label>
+                <textarea id="editLineupAwayInput">${m.lineupAway.join("\n")}</textarea>
+              </div>
+            </div>
+            <div style="margin-bottom: 14px;">
+              <button id="saveMatchMetaBtn" class="btn btn-sm" type="button">✎ Ruaj Ndryshimet e Ndeshjes (Edit)</button>
+            </div>
+
             <div class="group-title" style="font-size: 0.95rem;">1. Golat, Statusi & Shënime të Ndeshjes</div>
             <div class="grid-2">
               <div>
@@ -1077,6 +1125,35 @@
           renderAllViews();
           openMatchModal(m.id);
         };
+
+        const saveMetaBtn = document.getElementById("saveMatchMetaBtn");
+        if (saveMetaBtn) {
+          saveMetaBtn.addEventListener("click", async () => {
+            const nextHome = document.getElementById("editHomeTeamInput").value.trim();
+            const nextAway = document.getElementById("editAwayTeamInput").value.trim();
+            const nextGroup = document.getElementById("editGroupSelect").value;
+            const nextWeek = parseInt(document.getElementById("editWeekSelect").value, 10) || m.week;
+            const rawDt = document.getElementById("editDateTimeInput").value.trim();
+            if (nextHome) m.home = nextHome;
+            if (nextAway) m.away = nextAway;
+            m.group = nextGroup;
+            m.week = nextWeek;
+            if (rawDt.includes("•")) {
+              const parts = rawDt.split("•");
+              m.date = (parts[0] || m.date).trim();
+              m.time = (parts[1] || m.time).trim();
+            } else if (rawDt) {
+              m.date = rawDt;
+            }
+            const hLines = document.getElementById("editLineupHomeInput").value.split("\n").map(s => s.trim()).filter(Boolean);
+            const aLines = document.getElementById("editLineupAwayInput").value.split("\n").map(s => s.trim()).filter(Boolean);
+            if (hLines.length) m.lineupHome = hLines;
+            if (aLines.length) m.lineupAway = aLines;
+            await pushToCloud();
+            renderAllViews();
+            openMatchModal(m.id);
+          });
+        }
 
         document.getElementById("saveScoreBtn").addEventListener("click", () => applyMatchUpdate(false));
         document.getElementById("finishMatchBtn").addEventListener("click", () => applyMatchUpdate(true));
