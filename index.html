@@ -8,8 +8,6 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Flamendo Cup" />
-  <link id="pwaManifestLink" rel="manifest" />
-  <link id="pwaAppleIconLink" rel="apple-touch-icon" />
   <style>
     :root {
       --bg: #070d0a;
@@ -552,72 +550,8 @@
       ]
     };
 
-    function createAppIconDataUrl(size) {
-      const canvas = document.createElement("canvas");
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext("2d");
-
-      const grad = ctx.createLinearGradient(0, 0, size, size);
-      grad.addColorStop(0, "#143826");
-      grad.addColorStop(1, "#070d0a");
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.roundRect(0, 0, size, size, Math.round(size * 0.22));
-      ctx.fill();
-
-      ctx.strokeStyle = "#18b566";
-      ctx.lineWidth = Math.max(3, Math.round(size * 0.04));
-      ctx.beginPath();
-      ctx.roundRect(
-        ctx.lineWidth / 2,
-        ctx.lineWidth / 2,
-        size - ctx.lineWidth,
-        size - ctx.lineWidth,
-        Math.round(size * 0.22)
-      );
-      ctx.stroke();
-
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.font = `${Math.round(size * 0.46)}px system-ui, -apple-system, sans-serif`;
-      ctx.fillText("⚽", size / 2, size * 0.46);
-
-      ctx.fillStyle = "#f5b942";
-      ctx.font = `800 ${Math.round(size * 0.14)}px system-ui, -apple-system, sans-serif`;
-      ctx.fillText("FLAMENDO", size / 2, size * 0.82);
-
-      return canvas.toDataURL("image/png");
-    }
-
     function setupPwaIdentity() {
-      try {
-        const icon192 = createAppIconDataUrl(192);
-        const icon512 = createAppIconDataUrl(512);
-
-        const appleIconLink = document.getElementById("pwaAppleIconLink");
-        if (appleIconLink) appleIconLink.href = icon192;
-
-        const manifest = {
-          name: "Flamendo Cup",
-          short_name: "Flamendo Cup",
-          description: "Rezultate live, renditja dhe statistikat e turneut Flamendo Cup.",
-          start_url: "./",
-          scope: "./",
-          display: "standalone",
-          background_color: "#070d0a",
-          theme_color: "#070d0a",
-          icons: [
-            { src: icon192, sizes: "192x192", type: "image/png", purpose: "any maskable" },
-            { src: icon512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
-          ]
-        };
-
-        const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
-        const manifestUrl = URL.createObjectURL(blob);
-        const manifestLink = document.getElementById("pwaManifestLink");
-        if (manifestLink) manifestLink.href = manifestUrl;
-      } catch (e) {}
+      // Removed SVG data URL manifest/apple-icon injection to prevent Android launcher/lockscreen issues
     }
 
     let deferredInstallPrompt = null;
@@ -796,7 +730,11 @@
       if (!isLiveEnabled()) return;
       try {
         const endpoint = `${getCleanDbUrl()}${LIVE_PATH}.json`;
-        const res = await fetch(endpoint, { cache: "no-store" });
+        const opts = { cache: "no-store" };
+        if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+          opts.signal = AbortSignal.timeout(6000);
+        }
+        const res = await fetch(endpoint, opts);
         if (!res.ok) return;
         const remote = await res.json();
         if (remote && Array.isArray(remote.matches) && remote.matches.length > 0) {
@@ -824,21 +762,6 @@
       pullFromCloud();
       setInterval(pullFromCloud, 3000);
 
-      try {
-        const streamUrl = `${getCleanDbUrl()}${LIVE_PATH}.json`;
-        const evSource = new EventSource(streamUrl);
-        evSource.addEventListener("put", (event) => {
-          try {
-            const payload = JSON.parse(event.data);
-            if (payload && payload.data && Array.isArray(payload.data.matches)) {
-              state = normalizeState(payload.data);
-              saveLocalState();
-              renderAllViews();
-              setSyncIndicator("⚡ LIVE tani");
-            }
-          } catch (e) {}
-        });
-      } catch (e) {}
     }
 
     function renderAllViews() {
