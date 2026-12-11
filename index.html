@@ -407,7 +407,8 @@
         <span id="liveStatusText">📡 Sinkronizimi i turneut</span>
         <span id="syncIndicator"></span>
       </div>
-      <div id="adminControls" class="hidden" style="margin-top: 10px;">
+      <div id="adminControls" class="hidden" style="margin-top: 10px; display:flex; flex-wrap:wrap; gap:8px;">
+        <button id="addMatchBtn" class="btn btn-sm btn-primary" type="button">+ Shto ndeshje të re</button>
         <button id="resetDataBtn" class="btn btn-sm" type="button">↺ Rivendos të dhënat fillestare</button>
       </div>
     </div>
@@ -1039,8 +1040,9 @@
                 <textarea id="editLineupAwayInput">${m.lineupAway.join("\n")}</textarea>
               </div>
             </div>
-            <div style="margin-bottom: 14px;">
+            <div style="margin-bottom: 14px; display:flex; flex-wrap:wrap; gap:8px;">
               <button id="saveMatchMetaBtn" class="btn btn-sm" type="button">✎ Ruaj Ndryshimet e Ndeshjes (Edit)</button>
+              <button id="deleteMatchBtn" class="btn btn-sm" style="border-color: rgba(239,68,68,0.55); color: #fca5a5;" type="button">🗑 Fshi ndeshjen</button>
             </div>
 
             <div class="group-title" style="font-size: 0.95rem;">1. Golat, Statusi & Shënime të Ndeshjes</div>
@@ -1125,6 +1127,18 @@
           renderAllViews();
           openMatchModal(m.id);
         };
+
+        const deleteMatchBtn = document.getElementById("deleteMatchBtn");
+        if (deleteMatchBtn) {
+          deleteMatchBtn.addEventListener("click", async () => {
+            if (!confirm("A jeni i sigurt që doni ta fshini këtë ndeshje?")) return;
+            state.matches = state.matches.filter((item) => item.id !== m.id);
+            activeMatchId = null;
+            document.getElementById("matchModal").classList.remove("open");
+            await pushToCloud();
+            renderAllViews();
+          });
+        }
 
         const saveMetaBtn = document.getElementById("saveMatchMetaBtn");
         if (saveMetaBtn) {
@@ -1242,6 +1256,37 @@
         activeMatchId = null;
       }
     });
+
+    const addMatchBtn = document.getElementById("addMatchBtn");
+    if (addMatchBtn) {
+      addMatchBtn.addEventListener("click", async () => {
+        if (!isAdmin) return;
+        const nextId = state.matches.reduce((maxId, item) => Math.max(maxId, Number(item.id) || 0), 0) + 1;
+        const newMatch = {
+          id: nextId,
+          group: "A",
+          week: 1,
+          date: "12 Dhjetor 2026",
+          time: "19:00",
+          home: "Ekipi 1",
+          away: "Ekipi 2",
+          homeGoals: 0,
+          awayGoals: 0,
+          played: false,
+          finished: false,
+          notes: "",
+          lineupHome: ["Portieri", "Mbrojtësi 1", "Mbrojtësi 2", "Mesfushori 1", "Mesfushori 2", "Sulmuesi"],
+          lineupAway: ["Portieri", "Mbrojtësi 1", "Mbrojtësi 2", "Mesfushori 1", "Mesfushori 2", "Sulmuesi"],
+          subsHome: [],
+          subsAway: [],
+          cards: []
+        };
+        state.matches.unshift(newMatch);
+        await pushToCloud();
+        renderAllViews();
+        openMatchModal(newMatch.id);
+      });
+    }
 
     renderMatches();
     startLiveStream();
