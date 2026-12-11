@@ -1,0 +1,10 @@
+{
+  "name": "Flamendo Cup — Menaxhimi i Turneut",
+  "short_name": "Flamendo Cup",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070d0a",
+  "theme_color": "#070d0a",
+  "description": "Menaxhimi i turneut Flamendo Cup: 24 ekipe, 4 grupe (A-D), rezultate live, renditje, faza finale dhe statistika."
+}
