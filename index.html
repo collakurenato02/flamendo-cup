@@ -417,8 +417,15 @@
       <button class="tab active" data-tab="matches" type="button">Ndeshjet</button>
       <button class="tab" data-tab="rankings" type="button">Renditja</button>
       <button class="tab" data-tab="final" type="button">Faza Finale</button>
+      <button class="tab" data-tab="groups" type="button">Grupet</button>
       <button class="tab" data-tab="stats" type="button">Statistikat & Kartonët</button>
     </div>
+
+    <section id="tab-groups" class="panel hidden">
+      <div class="group-title">Grupet e Turneut (A–D) & Ekipet</div>
+      <p class="hint">Pasqyra e 4 grupeve dhe 24 ekipeve të regjistruara në Flamendo Cup.</p>
+      <div id="groupsContainer"></div>
+    </section>
 
     <section id="tab-matches" class="panel">
       <div class="filters">
@@ -438,6 +445,10 @@
       </div>
       <p class="hint">Klikoni mbi çdo ndeshje për të edituar golat, mbarimin e ndeshjes, kartonët (🟨 / 🟥), zëvendësimet (maks. 4) dhe shënimet.</p>
       <div id="matchesList"></div>
+      <div class="panel" style="margin-top: 16px; background: var(--card-2);">
+        <div class="group-title">Grupet e Turneut (A–D)</div>
+        <div id="matchesGroupsSummary"></div>
+      </div>
     </section>
 
     <section id="tab-rankings" class="panel hidden">
@@ -471,7 +482,7 @@
     const FIREBASE_DB_URL = "https://flamendo-cup-default-rtdb.europe-west1.firebasedatabase.app";
     const LIVE_PATH = "/flamendo_cup_2026_live";
     const ADMIN_PASSCODE = "flamendo2026";
-    const STORAGE_KEY = "flamendo_cup_2026_sq_live_v2";
+    const STORAGE_KEY = "flamendo_cup_2026_sq_live_v3_dec12";
     const DEFENDING_CHAMPION = "FC Rrajca";
 
     const GROUPS = {
@@ -485,10 +496,10 @@
       ],
       B: [
         "FC Top Music",
-        "FC Prrenjas Fshati",
+        "FC Prrenjas Fshat",
         "FC Xhyra",
         "FC Rrajca",
-        "FC Ilyrians",
+        "Ilyrians FC",
         "FC Debrova"
       ],
       C: [
@@ -517,43 +528,104 @@
     }
 
     function createInitialMatches() {
-      const dates = ["12 Dhjetor 2026", "19 Dhjetor 2026", "26 Dhjetor 2026"];
-      const times = ["16:00", "17:00", "18:00"];
-      const matches = [];
-      let id = 1;
-
-      Object.entries(GROUPS).forEach(([group, teams]) => {
-        for (let week = 1; week <= 3; week++) {
-          const base = (week - 1) * 2;
-          const pairings = [
-            [teams[base % teams.length], teams[(base + 1) % teams.length]],
-            [teams[(base + 2) % teams.length], teams[(base + 3) % teams.length]]
-          ];
-          pairings.forEach(([home, away], idx) => {
-            matches.push({
-              id: id++,
-              group,
-              week,
-              date: dates[week - 1],
-              time: times[idx % times.length],
-              home,
-              away,
-              homeGoals: 0,
-              awayGoals: 0,
-              played: false,
-              finished: false,
-              notes: "",
-              lineupHome: ["Portieri", "Mbrojtësi 1", "Mbrojtësi 2", "Mesfushori 1", "Mesfushori 2", "Sulmuesi"],
-              lineupAway: ["Portieri", "Mbrojtësi 1", "Mbrojtësi 2", "Mesfushori 1", "Mesfushori 2", "Sulmuesi"],
-              subsHome: [],
-              subsAway: [],
-              cards: []
-            });
-          });
+      const lineupDefault = ["Portieri", "Mbrojtësi 1", "Mbrojtësi 2", "Mesfushori 1", "Mesfushori 2", "Sulmuesi"];
+      return [
+        {
+          id: 1,
+          group: "A",
+          week: 1,
+          date: "12 Dhjetor 2026",
+          time: "14:00 - 15:00",
+          home: "FC Katjeli",
+          away: "FC Quksi",
+          homeGoals: 0,
+          awayGoals: 0,
+          played: false,
+          finished: false,
+          notes: "",
+          lineupHome: [...lineupDefault],
+          lineupAway: [...lineupDefault],
+          subsHome: [],
+          subsAway: [],
+          cards: []
+        },
+        {
+          id: 2,
+          group: "A",
+          week: 1,
+          date: "12 Dhjetor 2026",
+          time: "15:15 - 16:15",
+          home: "FC Kokreva",
+          away: "FC Karriqi",
+          homeGoals: 0,
+          awayGoals: 0,
+          played: false,
+          finished: false,
+          notes: "",
+          lineupHome: [...lineupDefault],
+          lineupAway: [...lineupDefault],
+          subsHome: [],
+          subsAway: [],
+          cards: []
+        },
+        {
+          id: 3,
+          group: "B",
+          week: 1,
+          date: "12 Dhjetor 2026",
+          time: "16:30 - 17:30",
+          home: "FC Top Music",
+          away: "FC Debrova",
+          homeGoals: 0,
+          awayGoals: 0,
+          played: false,
+          finished: false,
+          notes: "",
+          lineupHome: [...lineupDefault],
+          lineupAway: [...lineupDefault],
+          subsHome: [],
+          subsAway: [],
+          cards: []
+        },
+        {
+          id: 4,
+          group: "B",
+          week: 1,
+          date: "12 Dhjetor 2026",
+          time: "17:45 - 18:45",
+          home: "FC Prrenjas Fshat",
+          away: "Ilyrians FC",
+          homeGoals: 0,
+          awayGoals: 0,
+          played: false,
+          finished: false,
+          notes: "",
+          lineupHome: [...lineupDefault],
+          lineupAway: [...lineupDefault],
+          subsHome: [],
+          subsAway: [],
+          cards: []
+        },
+        {
+          id: 5,
+          group: "B",
+          week: 1,
+          date: "12 Dhjetor 2026",
+          time: "19:00 - 20:00",
+          home: "FC Rrajca",
+          away: "FC Xhyra",
+          homeGoals: 0,
+          awayGoals: 0,
+          played: false,
+          finished: false,
+          notes: "",
+          lineupHome: [...lineupDefault],
+          lineupAway: [...lineupDefault],
+          subsHome: [],
+          subsAway: [],
+          cards: []
         }
-      });
-
-      return matches;
+      ];
     }
 
     function normalizeState(parsed) {
@@ -671,7 +743,34 @@
       setInterval(pullFromCloud, 4000);
     }
 
+    function renderGroups() {
+      const cardsHtml = Object.entries(GROUPS).map(([group, teams]) => `
+        <div class="panel" style="margin-bottom: 12px;">
+          <div class="group-title">Grupi ${group} (${teams.length} ekipe)</div>
+          <ul class="sub-list">
+            ${teams.map((team, idx) => `<li><strong>${idx + 1}.</strong> ${formatTeamName(team)}</li>`).join("")}
+          </ul>
+        </div>
+      `).join("");
+
+      const container = document.getElementById("groupsContainer");
+      if (container) container.innerHTML = cardsHtml;
+
+      const summary = document.getElementById("matchesGroupsSummary");
+      if (summary) {
+        summary.innerHTML = `<div class="grid-2">${
+          Object.entries(GROUPS).map(([group, teams]) => `
+            <div class="card-item" style="display:block;">
+              <div style="font-weight:700; color:#9bf2c5; margin-bottom:4px;">Grupi ${group}</div>
+              <div style="font-size:0.82rem; color:var(--muted); line-height:1.45;">${teams.join(" • ")}</div>
+            </div>
+          `).join("")
+        }</div>`;
+      }
+    }
+
     function renderAllViews() {
+      renderGroups();
       renderMatches();
       renderRankings();
       renderFinalStage();
@@ -683,9 +782,10 @@
         document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
         tab.classList.add("active");
         const target = tab.dataset.tab;
-        ["matches", "rankings", "final", "stats"].forEach((name) => {
+        ["groups", "matches", "rankings", "final", "stats"].forEach((name) => {
           document.getElementById("tab-" + name).classList.toggle("hidden", name !== target);
         });
+        if (target === "groups") renderGroups();
         if (target === "rankings") renderRankings();
         if (target === "final") renderFinalStage();
         if (target === "stats") renderStats();
@@ -1288,6 +1388,7 @@
       });
     }
 
+    renderGroups();
     renderMatches();
     startLiveStream();
   </script>
