@@ -357,6 +357,8 @@
 
     .sub-list li { margin-bottom: 5px; }
 
+
+
     .card-item {
       display: flex;
       justify-content: space-between;
@@ -452,6 +454,8 @@
     </section>
 
     <section id="tab-rankings" class="panel hidden">
+      <div class="group-title">Renditja e Grupeve (Pikët)</div>
+      <p class="hint">Sistemi i pikëve: <strong>Fituesi = 3 pikë</strong> • <strong>Barazim = 1 pikë</strong> • <strong>Humbje = 0 pikë</strong>.</p>
       <div id="rankingsContainer"></div>
     </section>
 
@@ -870,6 +874,10 @@
     }
 
     function computeGroupTable(group) {
+      const POINTS_WIN = 3;
+      const POINTS_DRAW = 1;
+      const POINTS_LOSS = 0;
+
       const stats = {};
       GROUPS[group].forEach((team) => {
         stats[team] = { team, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0, subs: 0, yellow: 0, red: 0 };
@@ -895,11 +903,20 @@
         a.gf += m.awayGoals; a.ga += m.homeGoals;
 
         if (m.homeGoals > m.awayGoals) {
-          h.w++; h.pts += 3; a.l++;
+          h.w++;
+          h.pts += POINTS_WIN;
+          a.l++;
+          a.pts += POINTS_LOSS;
         } else if (m.homeGoals < m.awayGoals) {
-          a.w++; a.pts += 3; h.l++;
+          a.w++;
+          a.pts += POINTS_WIN;
+          h.l++;
+          h.pts += POINTS_LOSS;
         } else {
-          h.d++; a.d++; h.pts += 1; a.pts += 1;
+          h.d++;
+          a.d++;
+          h.pts += POINTS_DRAW;
+          a.pts += POINTS_DRAW;
         }
       });
 
